@@ -59,6 +59,28 @@ AS $$
          );
 $$;
 
+-- Session-Auswahl: zusaetzlich Praesidium und Erweitertes Praesidium. Der Zugriff ueber to_jsonb
+-- funktioniert mit "Erweitertes Präsidum" (aktueller Spaltenname) und "Erweitertes Präsidium".
+CREATE OR REPLACE FUNCTION public.can_edit_session()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT public.is_app_vorstand()
+      OR EXISTS (
+           SELECT 1 FROM public."Mitglieder" m
+            WHERE lower(m."Email") = lower(auth.jwt() ->> 'email')
+              AND 'true' IN (
+                to_jsonb(m) ->> 'Praesidium',
+                to_jsonb(m) ->> 'Erweitertes Präsidum',
+                to_jsonb(m) ->> 'Erweitertes Präsidium'
+              )
+         );
+$$;
+
+GRANT EXECUTE ON FUNCTION public.can_edit_session() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_app_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_app_vorstand() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_approve_members() TO authenticated;
@@ -141,7 +163,15 @@ CREATE POLICY "app_settings aendern: Vorstand" ON public.app_settings
   FOR UPDATE TO authenticated
   USING (public.is_app_vorstand()) WITH CHECK (public.is_app_vorstand());
 
--- 5. Mitglieder."Praesidium" darf nur von Admins geaendert werden ----------------------------
+CREATE POLICY "session anlegen: Praesidium" ON public.app_settings
+  FOR INSERT TO authenticated WITH CHECK (key = 'session' AND public.can_edit_session());
+
+CREATE POLICY "session aendern: Praesidium" ON public.app_settings
+  FOR UPDATE TO authenticated
+  USING (key = 'session' AND public.can_edit_session())
+  WITH CHECK (key = 'session' AND public.can_edit_session());
+
+-- 5. Praesidium und Erweitertes Praesidium duerfen nur von Admins geaendert werden ----------------------------
 -- Bisher waren nur "Freigabe" und "Admin" geschuetzt.
 CREATE OR REPLACE FUNCTION public.protect_mitglieder_praesidium()
 RETURNS trigger
@@ -149,17 +179,20 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  spalte text;
+  wert jsonb;
 BEGIN
   IF coalesce(auth.jwt() ->> 'role', '') NOT IN ('anon', 'authenticated')
      OR public.is_app_admin() THEN
     RETURN NEW;
   END IF;
 
-  IF TG_OP = 'INSERT' THEN
-    NEW."Praesidium" := false;
-  ELSE
-    NEW."Praesidium" := OLD."Praesidium";
-  END IF;
+  -- Nicht vorhandene Spalten ignoriert jsonb_populate_record
+  FOREACH spalte IN ARRAY ARRAY['Praesidium', 'Erweitertes Präsidum', 'Erweitertes Präsidium'] LOOP
+    wert := CASE WHEN TG_OP = 'INSERT' THEN 'false'::jsonb ELSE to_jsonb(OLD) -> spalte END;
+    NEW := jsonb_populate_record(NEW, jsonb_build_object(spalte, wert));
+  END LOOP;
   RETURN NEW;
 END;
 $$;
@@ -176,7 +209,7 @@ FOR EACH ROW EXECUTE FUNCTION public.protect_mitglieder_praesidium();
 
 NOTIFY pgrst, 'reload schema';
 
--- Kontrolle: rls_aktiv muss "true" sein, anzahl_regeln 7
+-- Kontrolle: rls_aktiv muss "true" sein, anzahl_regeln 9
 SELECT
   (SELECT bool_and(rowsecurity) FROM pg_tables
     WHERE schemaname = 'public' AND tablename IN ('users', 'app_settings')) AS rls_aktiv,

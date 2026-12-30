@@ -31,6 +31,8 @@ export default function App() {
     passwordRecovery,
     logout,
     hasRole,
+    isPraesidium,
+    isErweitertesPraesidium,
     privacyAccepted,
     privacyBusy,
     acceptPrivacyConsent,
@@ -50,7 +52,7 @@ export default function App() {
   const mainRef = useRef(null);
   const isMobile = useIsMobile(960);
 
-  const canEditSession = hasRole("vorstand");
+  const canEditSession = hasRole("vorstand") || isPraesidium || isErweitertesPraesidium;
   const { sessionValue, sessionSaving, handleSessionChange } = useSessionSetting(canEditSession, currentUser);
   const SESSION_OPTIONS = [
     "Session 2026/2027",

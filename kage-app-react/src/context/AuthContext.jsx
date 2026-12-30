@@ -123,7 +123,7 @@ async function syncMitgliedFromMetadata(authUser) {
 const PROFIL_PFLICHTFELDER = ["Geburtsdatum", "Strasse", "Postleitzahl", "Wohnort", "Telefonnummer"];
 
 async function loadMitgliedStatus(email) {
-  const empty = { telefon: "", freigabe: false, praesidium: false, admin: false, profilUnvollstaendig: false };
+  const empty = { telefon: "", freigabe: false, praesidium: false, erweitertesPraesidium: false, admin: false, profilUnvollstaendig: false };
   if (!email) return empty;
   const { data, error } = await supabase
     .from("Mitglieder")
@@ -140,10 +140,13 @@ async function loadMitgliedStatus(email) {
   const row = data?.[0];
   const isTrue = (v) => v === true || String(v ?? "").trim().toLowerCase() === "true";
   const adminKey = row ? Object.keys(row).find((k) => k.trim().toLowerCase() === "admin") : undefined;
+  // Spalte heisst in Supabase "Erweitertes Präsidum"; die korrigierte Schreibweise geht ebenso
+  const erweitertKey = row ? Object.keys(row).find((k) => /^erweitertes pr(ä|ae)sidi?um$/i.test(k.trim().normalize("NFC"))) : undefined;
   return {
     telefon: row?.Telefonnummer ?? "",
     freigabe: isTrue(row?.Freigabe),
     praesidium: isTrue(row?.Praesidium),
+    erweitertesPraesidium: erweitertKey ? isTrue(row[erweitertKey]) : false,
     admin: adminKey ? isTrue(row[adminKey]) : false,
     profilUnvollstaendig: Boolean(data?.length) && PROFIL_PFLICHTFELDER.some(
       (key) => !String(data[0][key] ?? "").trim()
@@ -193,6 +196,7 @@ export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [userRole, setUserRole] = useState("gast");
   const [isPraesidium, setIsPraesidium] = useState(false);
+  const [isErweitertesPraesidium, setIsErweitertesPraesidium] = useState(false);
   const [needsProfile, setNeedsProfile] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [privacyBusy, setPrivacyBusy] = useState(false);
@@ -220,13 +224,14 @@ export function AuthProvider({ children }) {
       setCurrentUser(null);
       setUserRole("gast");
       setIsPraesidium(false);
+      setIsErweitertesPraesidium(false);
       setNeedsProfile(false);
       setPrivacyAccepted(false);
     }
 
     async function applyAuthFallbackState(authUser) {
       // Fallback: Profilzugriff (users) nicht moeglich. Die Freigabe in Mitglieder zaehlt trotzdem.
-      const { telefon, freigabe, praesidium, admin } = await loadMitgliedStatus(authUser.email);
+      const { telefon, freigabe, praesidium, erweitertesPraesidium, admin } = await loadMitgliedStatus(authUser.email);
       if (!mounted) return;
       setCurrentUser({
         uid: authUser.id,
@@ -237,6 +242,7 @@ export function AuthProvider({ children }) {
         telefon,
       });
       setIsPraesidium(praesidium);
+      setIsErweitertesPraesidium(erweitertesPraesidium);
       setUserRole(admin ? "admin" : freigabe || praesidium ? "mitglied" : "pending");
       setPrivacyAccepted(false);
     }
@@ -258,8 +264,9 @@ export function AuthProvider({ children }) {
           console.error("[Mitglieder-Sync]", syncError?.message ?? syncError);
         }
 
-        const { telefon, freigabe, praesidium, admin, profilUnvollstaendig } = await loadMitgliedStatus(profile.email ?? authUser.email);
+        const { telefon, freigabe, praesidium, erweitertesPraesidium, admin, profilUnvollstaendig } = await loadMitgliedStatus(profile.email ?? authUser.email);
         setIsPraesidium(praesidium);
+        setIsErweitertesPraesidium(erweitertesPraesidium);
         setNeedsProfile(profilUnvollstaendig);
         const profileRole = normalizeRole(profile.role ?? "mitglied");
         // Nur freigegebene Mitglieder (Mitglieder.Freigabe = TRUE) sehen Daten; Admins sind ausgenommen.
@@ -514,6 +521,7 @@ export function AuthProvider({ children }) {
       setCurrentUser(null);
       setUserRole("gast");
       setIsPraesidium(false);
+      setIsErweitertesPraesidium(false);
       setNeedsProfile(false);
       setPrivacyAccepted(false);
     };
@@ -692,6 +700,7 @@ export function AuthProvider({ children }) {
         currentUser,
         userRole,
         isPraesidium,
+        isErweitertesPraesidium,
         login,
         register,
         resetPassword,

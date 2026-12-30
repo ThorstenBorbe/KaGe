@@ -62,6 +62,7 @@ export function useSessionSetting(canEditSession, currentUser) {
   }, [currentUser]);
 
   async function handleSessionChange(nextSession) {
+    const previousSession = sessionValue;
     setSessionValue(nextSession);
     if (!canEditSession || currentUser?.uid === "dev") return;
 
@@ -77,6 +78,10 @@ export function useSessionSetting(canEditSession, currentUser) {
         { onConflict: "key" }
       );
       if (error) throw error;
+    } catch (err) {
+      console.error("[Session]", err?.message ?? err);
+      setSessionValue(previousSession);
+      window.alert("Die Session konnte nicht gespeichert werden. Möglicherweise fehlt dir die Berechtigung.");
     } finally {
       setSessionSaving(false);
     }
