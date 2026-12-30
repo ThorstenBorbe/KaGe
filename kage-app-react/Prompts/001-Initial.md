@@ -39,7 +39,7 @@ Existiert der Code bereits, baue nichts neu, sondern nutze diesen Prompt als Bes
 - Schrift: `Century Gothic, Segoe UI, Roboto, sans-serif`
 - Desktop: feste Sidebar (300 px) links, Inhalt rechts
 - Bis 960 px Breite: Sidebar als ausklappbares Menü über ☰, Inhalte einspaltig
-- Sidebar von oben nach unten: Logo, Session-Auswahl (nur ab Rolle `vorstand`), Menü, Version, „Persönliche Einstellungen“, „Abmelden“, Links zu Impressum und Datenschutz
+- Sidebar von oben nach unten: Logo, Session-Auswahl (nur Präsidium, Erweitertes Präsidium, Rolle `vorstand` und Admins), Menü, Version, „Persönliche Einstellungen“, „Abmelden“, Links zu Impressum und Datenschutz
 - Startseite nach dem Login: „Nutzung der App“. Kein Begrüßungstext beim Öffnen.
 
 ## 4. Zugang zur App
