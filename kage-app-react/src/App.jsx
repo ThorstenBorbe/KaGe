@@ -57,6 +57,8 @@ export default function App() {
     "Session 2027/2028",
     "Session 2028/2029",
     "Session 2029/2030",
+    "Session 2030/2031",
+    "Session 2031/2032",
   ];
 
   const activeLabel = findActiveLabel(appTree, active);

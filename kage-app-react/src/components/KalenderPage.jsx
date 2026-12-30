@@ -120,6 +120,7 @@ function KalenderPage({ sessionValue = "Session 2026/2027" }) {
     async function load() {
       setLoading(true);
       setError(null);
+      setTermine([]); // keine Termine der vorherigen Session stehen lassen
       setSelectedTermin(null);
       setAnmeldungTermin(null);
       try {
@@ -167,7 +168,7 @@ function KalenderPage({ sessionValue = "Session 2026/2027" }) {
           </p>
         )}
         {!loading && !error && termine.length === 0 && (
-          <p style={{ color: "#6b7280", fontSize: "14px" }}>Keine kommenden Termine gefunden.</p>
+          <p style={{ color: "#6b7280", fontSize: "14px" }}>Für die {sessionValue} sind keine kommenden Termine eingetragen.</p>
         )}
 
         <div style={appointmentListStyle}>
