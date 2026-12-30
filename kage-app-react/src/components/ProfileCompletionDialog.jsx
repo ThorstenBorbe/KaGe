@@ -76,7 +76,7 @@ export default function ProfileCompletionDialog() {
         <p style={{ margin: "0 0 16px", fontSize: "13px", color: "#000" }}>
           Damit wir deine Daten in der Mitgliederliste speichern und dich erreichen können, trage bitte die folgenden Angaben ein.
         </p>
-        {field("pc-geb", "Geburtsdatum *", "geburtsdatum", { type: "text", inputMode: "numeric", placeholder: "TT.MM.JJJJ", maxLength: 10, autoComplete: "off" })}
+        {field("pc-geb", "Geburtsdatum *", "geburtsdatum", { type: "text", inputMode: "text", placeholder: "TT.MM.JJJJ", maxLength: 10, autoComplete: "off" })}
         {field("pc-strasse", "Straße *", "strasse", { autoComplete: "street-address" })}
         {field("pc-plz", "Postleitzahl *", "postleitzahl", { autoComplete: "postal-code" })}
         {field("pc-ort", "Wohnort *", "wohnort", { autoComplete: "address-level2" })}

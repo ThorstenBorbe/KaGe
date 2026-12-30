@@ -186,7 +186,7 @@ export default function AppSidebar({
                 textUnderlineOffset: "3px",
               }}
             >
-              {key === "Impressum" ? "Impressum" : "Datenschutz"}
+              {key === "impressum" ? "Impressum" : "Datenschutz"}
             </button>
           ))}
         </div>

@@ -1,12 +1,11 @@
-import { createContext, useState, useEffect } from "react";
+import { createContext, useState, useEffect, useRef } from "react";
 import { supabase, SUPABASE_ANON_KEY, getSupabaseAuthBaseUrl } from "../supabase/supabaseConfig";
 import { MITGLIEDER_GRUPPEN } from "../config/mitgliederGruppen";
+import { PRIVACY_POLICY_VERSION, PRIVACY_POLICY_STAND } from "../config/datenschutz";
 
 export const AuthContext = createContext(null);
 
 const ROLE_HIERARCHY = ["gast", "mitglied", "trainer", "vorstand", "admin"];
-const PRIVACY_POLICY_VERSION = "2026-05-10";
-const PRIVACY_POLICY_STAND = "10.05.2026";
 
 function normalizeRole(role) {
   return String(role ?? "gast").trim().toLowerCase();
@@ -202,6 +201,8 @@ export function AuthProvider({ children }) {
     || new URLSearchParams(window.location.search).get("type") === "recovery"
   ));
   const [loading, setLoading] = useState(true);
+  // uid des Nutzers, dessen Profil bereits vollstaendig geladen ist
+  const hydratedUidRef = useRef(null);
 
   useEffect(() => {
     let mounted = true;
@@ -215,6 +216,7 @@ export function AuthProvider({ children }) {
     }, 5000);
 
     function applyLoggedOutState() {
+      hydratedUidRef.current = null;
       setCurrentUser(null);
       setUserRole("gast");
       setIsPraesidium(false);
@@ -278,6 +280,7 @@ export function AuthProvider({ children }) {
         });
         setUserRole(effectiveRole);
         setPrivacyAccepted(getPrivacyAccepted(profile));
+        hydratedUidRef.current = authUser.id;
       } catch (error) {
         console.error("[Auth Profilfehler]", error?.message ?? error);
         await applyAuthFallbackState(authUser);
@@ -321,17 +324,28 @@ export function AuthProvider({ children }) {
 
     const {
       data: { subscription },
-    } =     supabase.auth.onAuthStateChange(async (event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
       if (event === "SIGNED_OUT") setPasswordRecovery(false);
-      try {
-        await hydrateUser(session?.user ?? null);
-      } catch (error) {
-        console.error("[Auth State Change]", error?.message ?? error);
-        applyLoggedOutState();
-      } finally {
-        if (mounted) setLoading(false);
-      }
+
+      // Supabase meldet bei jeder Rueckkehr in den Tab erneut SIGNED_IN. Ist derselbe Nutzer
+      // schon geladen, gibt es nichts zu tun.
+      const uid = session?.user?.id;
+      if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && uid && uid === hydratedUidRef.current) return;
+
+      // WICHTIG: Im Callback selbst keine Supabase-Aufrufe abwarten. Die Bibliothek wartet auf den
+      // Callback, der Aufruf auf die Bibliothek: Danach haengt jede weitere Datenbankanfrage.
+      setTimeout(async () => {
+        if (!mounted) return;
+        try {
+          await hydrateUser(session?.user ?? null);
+        } catch (error) {
+          console.error("[Auth State Change]", error?.message ?? error);
+          applyLoggedOutState();
+        } finally {
+          if (mounted) setLoading(false);
+        }
+      }, 0);
     });
 
     return () => {
@@ -496,6 +510,7 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     // Entwickler-Anmeldung nutzt keinen Supabase-Authentifizierungsnutzer und muss lokal zurueckgesetzt werden.
     const resetLocal = () => {
+      hydratedUidRef.current = null;
       setCurrentUser(null);
       setUserRole("gast");
       setIsPraesidium(false);

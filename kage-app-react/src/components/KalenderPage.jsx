@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../supabase/supabaseConfig";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useAuth } from "../context/useAuth";
+import { getMemberName } from "../utils/memberName";
+import { getEigeneTeilnahme, isExternerTermin } from "../utils/teilnahme";
+import TerminAnmeldungDialog from "./TerminAnmeldungDialog";
 
 // "Session 2026/2027" → Tabelle "Session_26_27"
 function sessionToTable(session) {
@@ -33,6 +37,57 @@ const appointmentItemStyle = (isMobile) => ({
   borderRadius: "12px", // Einzelkartenform: "6px" = kompakter, "12px" = ausgewogen, "20px" = weicher
   padding: isMobile ? "12px" : "14px 16px",
   background: "#f9fafb", // Leicht getoenter Hintergrund zur Trennung der Termine
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: "12px",
+});
+
+const primaryButtonStyle = {
+  background: "#b91c1c",
+  color: "white",
+  border: "none",
+  borderRadius: "10px",
+  padding: "10px 16px",
+  minHeight: "44px",
+  fontSize: "14px",
+  fontWeight: 600,
+  fontFamily: "inherit",
+  cursor: "pointer",
+};
+
+const overlayStyle = {
+  position: "fixed",
+  inset: 0,
+  background: "rgba(17, 24, 39, 0.6)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: "16px",
+  zIndex: 1000,
+};
+
+const detailsCardStyle = (isMobile) => ({
+  background: "white",
+  borderRadius: "16px",
+  padding: isMobile ? "18px" : "28px",
+  width: "100%",
+  maxWidth: "600px",
+  maxHeight: "85vh",
+  overflowY: "auto",
+  boxSizing: "border-box",
+  boxShadow: "0 18px 60px rgba(0,0,0,0.25)",
+  textAlign: "left",
+});
+
+const detailsRowStyle = (isMobile) => ({
+  display: "grid",
+  gridTemplateColumns: isMobile ? "1fr" : "180px minmax(0, 1fr)",
+  gap: isMobile ? "2px" : "12px",
+  padding: "10px 0",
+  borderBottom: "1px solid #e5e7eb",
+  fontSize: isMobile ? "14px" : "15px",
 });
 
 function KalenderPage({ sessionValue = "Session 2026/2027" }) {
@@ -40,6 +95,24 @@ function KalenderPage({ sessionValue = "Session 2026/2027" }) {
   const [termine, setTermine] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedTermin, setSelectedTermin] = useState(null);
+  const [anmeldungTermin, setAnmeldungTermin] = useState(null);
+  const { currentUser, loadMitgliedDetails } = useAuth();
+  const [ownName, setOwnName] = useState("");
+
+  // Eigenen Namen laden, um den Anmeldestand in "Teilnehmer" und "Fahrer" zu erkennen
+  useEffect(() => {
+    let mounted = true;
+    loadMitgliedDetails()
+      .then((member) => { if (mounted) setOwnName(getMemberName(member, currentUser)); })
+      .catch((err) => console.warn("Name des Mitglieds konnte nicht geladen werden:", err));
+    return () => { mounted = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.uid, currentUser?.email]);
+
+  function handleAnmeldungSaved(terminId, spalten) {
+    setTermine((prev) => prev.map((termin) => (termin.id === terminId ? { ...termin, ...spalten } : termin)));
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -47,19 +120,18 @@ function KalenderPage({ sessionValue = "Session 2026/2027" }) {
     async function load() {
       setLoading(true);
       setError(null);
+      setSelectedTermin(null);
+      setAnmeldungTermin(null);
       try {
         const tableName = sessionToTable(sessionValue);
 
-        // Heutiges Datum als ISO-String (YYYY-MM-DD)
-        const todayStr = new Date().toISOString().split("T")[0];
-
-        // Kommende Termine aus der Session-Tabelle laden
+        // Alle Spalten laden, damit die Detailansicht die komplette Tabellenzeile zeigen kann
         const { data, error: termineErr } = await supabase
           .from(tableName)
-          .select("id, Wochentag, Datum, Uhrzeit, Adresse, PLZ, Ort, Veranstaltung, Intern, Gastgeschenk")
-          .gte("Datum", todayStr)
+          .select("*")
+          .gte("Datum", getLocalToday())
           .order("Datum", { ascending: true })
-          .limit(6);
+          .order("Uhrzeit", { ascending: true });
         if (termineErr) throw termineErr;
 
         if (mounted) setTermine(data ?? []);
@@ -99,41 +171,132 @@ function KalenderPage({ sessionValue = "Session 2026/2027" }) {
         )}
 
         <div style={appointmentListStyle}>
-          {termine.map((termin) => {
-            const ortAnzeige = [termin.Adresse, termin.PLZ, termin.Ort].filter(Boolean).join(", ");
-            const geschenk = String(termin.Gastgeschenk ?? "").trim();
-            const hatGastgeschenk = geschenk !== "" && !/^[-–—]+$/.test(geschenk);
-
-            return (
-              <div key={termin.id} style={appointmentItemStyle(isMobile)}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                  <div style={{ textAlign: "left" }}>
-                    <div style={{ fontWeight: 700, color: "#111827", fontSize: isMobile ? "15px" : "16px", textAlign: "left" }}>
-                      {termin.Veranstaltung}
-                    </div>
-                    <div style={{ marginTop: "4px", color: "#6b7280", fontSize: isMobile ? "12px" : "13px", fontWeight: 700 }}>
-                      {termin.Wochentag ? `${termin.Wochentag}, ` : ""}{formatDate(termin.Datum)}
-                      {termin.Uhrzeit ? `, ${String(termin.Uhrzeit).replace(/(\d{1,2}:\d{2}):\d{2}(\.\d+)?/g, "$1")} Uhr` : ""}
-                    </div>
-                  </div>
+          {termine.map((termin) => (
+            <div key={termin.id} style={appointmentItemStyle(isMobile)}>
+              <div style={{ minWidth: 0, flex: "1 1 200px", textAlign: "left" }}>
+                <div style={{ fontWeight: 700, color: "#111827", fontSize: isMobile ? "15px" : "16px" }}>
+                  {termin.Veranstaltung || "Ohne Bezeichnung"}
                 </div>
-                {ortAnzeige && (
-                  <div style={{ marginTop: "8px", color: "#374151", fontSize: isMobile ? "12px" : "13px", textAlign: "left" }}>
-                    📍 {ortAnzeige}
+                <div style={{ marginTop: "4px", color: "#6b7280", fontSize: isMobile ? "12px" : "13px", fontWeight: 700 }}>
+                  {[termin.Wochentag, formatDate(termin.Datum)].filter(Boolean).join(", ")}
+                </div>
+                {termin.Ort && (
+                  <div style={{ marginTop: "8px", color: "#374151", fontSize: isMobile ? "12px" : "13px" }}>
+                    📍 {termin.Ort}
                   </div>
                 )}
-                {hatGastgeschenk && (
-                  <div style={{ marginTop: "4px", color: "#6b7280", fontSize: isMobile ? "11px" : "12px", textAlign: "left" }}>
-                    🎁 Gastgeschenk: {termin.Gastgeschenk}
-                  </div>
-                )}
+                {isExternerTermin(termin) && <TeilnahmeStatus teilnahme={getEigeneTeilnahme(termin, ownName)} />}
               </div>
-            );
-          })}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                {isExternerTermin(termin) && (
+                  <button
+                    type="button"
+                    onClick={() => setAnmeldungTermin(termin)}
+                    aria-label={`An- oder abmelden: ${termin.Veranstaltung || "Termin"} am ${formatDate(termin.Datum)}`}
+                    style={{ ...primaryButtonStyle, background: "#15803d" }}
+                  >
+                    Anmelden/Abmelden
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedTermin(termin)}
+                  aria-label={`Details zu ${termin.Veranstaltung || "Termin"} am ${formatDate(termin.Datum)}`}
+                  style={primaryButtonStyle}
+                >
+                  Details
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
+      </div>
+
+      {selectedTermin && (
+        <TerminDetails termin={selectedTermin} isMobile={isMobile} onClose={() => setSelectedTermin(null)} />
+      )}
+      {anmeldungTermin && (
+        <TerminAnmeldungDialog
+          termin={anmeldungTermin}
+          untertitel={[anmeldungTermin.Wochentag, formatDate(anmeldungTermin.Datum), anmeldungTermin.Ort].filter(Boolean).join(", ")}
+          tableName={sessionToTable(sessionValue)}
+          teilnahme={getEigeneTeilnahme(anmeldungTermin, ownName)}
+          ownName={ownName}
+          onSaved={handleAnmeldungSaved}
+          onClose={() => setAnmeldungTermin(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function TeilnahmeStatus({ teilnahme }) {
+  if (!teilnahme.nimmtTeil && !teilnahme.faehrt) return null;
+  return (
+    <div style={{ marginTop: "8px", color: "#15803d", fontSize: "13px", fontWeight: 600 }}>
+      ✓ {teilnahme.nimmtTeil ? "Du nimmst teil" : "Du bist als Fahrer eingetragen"}
+      {teilnahme.nimmtTeil && teilnahme.faehrt && ` und fährst${teilnahme.plaetze ? ` (${teilnahme.plaetze} ${teilnahme.plaetze === "1" ? "Platz" : "Plätze"}${teilnahme.buergerbus ? ", Bürgerbus" : ""})` : ""}`}
+    </div>
+  );
+}
+
+// Zeigt alle Spalten der Tabellenzeile; neue Spalten in Supabase erscheinen automatisch
+function TerminDetails({ termin, isMobile, onClose }) {
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  const fields = Object.entries(termin).filter(([column]) => column.toLowerCase() !== "id");
+
+  return (
+    <div style={overlayStyle} onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="termin-details-title"
+        style={detailsCardStyle(isMobile)}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2 id="termin-details-title" style={{ margin: "0 0 16px", color: "#b91c1c", fontSize: isMobile ? "18px" : "22px" }}>
+          {termin.Veranstaltung || "Termindetails"}
+        </h2>
+        <dl style={{ margin: "0 0 20px" }}>
+          {fields.map(([column, value]) => (
+            <div key={column} style={detailsRowStyle(isMobile)}>
+              <dt style={{ color: "#6b7280", fontWeight: 600 }}>{column}</dt>
+              <dd style={{ margin: 0, color: "#111827", overflowWrap: "anywhere", whiteSpace: "pre-line" }}>
+                {formatValue(value)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <button type="button" autoFocus onClick={onClose} style={primaryButtonStyle}>
+          Schließen
+        </button>
       </div>
     </div>
   );
+}
+
+// Heutiges Datum in Ortszeit (YYYY-MM-DD)
+function getLocalToday() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function formatValue(value) {
+  if (value === null || value === undefined || String(value).trim() === "") return "–";
+  if (typeof value === "boolean") return value ? "Ja" : "Nein";
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return formatDate(text);
+  if (/^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text)) return `${text.split(":").slice(0, 2).join(":")} Uhr`;
+  return text;
 }
 
 function formatDate(dateString) {

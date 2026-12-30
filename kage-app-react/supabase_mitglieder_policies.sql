@@ -1,5 +1,7 @@
 -- Rechte fuer die Tabelle "Mitglieder": Registrierung und Telefonnummer-Pflege.
 -- Einmalig im Supabase SQL Editor ausfuehren.
+-- Danach immer supabase_rechte_absichern.sql ausfuehren: Es ersetzt can_approve_members()
+-- und die users-Policy aus diesem Skript.
 -- Angemeldete Nutzer duerfen sich selbst eintragen sowie ihre eigene Zeile
 -- (Zuordnung ueber die E-Mail-Adresse) lesen und aendern.
 -- Bestehende Lese-Policies der Tabelle bleiben unveraendert.

@@ -20,8 +20,8 @@ VALUES (
   'admin', -- oder 'vorstand', 'trainer', 'mitglied'
   '{
     "accepted": true,
-    "version": "2026-05-10",
-    "stand": "10.05.2026",
+    "version": "2026-10-06",
+    "stand": "06.10.2026",
     "acceptedAt": "2026-04-20T12:00:00.000Z"
   }'::jsonb
 )

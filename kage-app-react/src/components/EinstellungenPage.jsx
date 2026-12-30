@@ -207,7 +207,7 @@ export default function EinstellungenPage() {
             <form onSubmit={handleName}>
               <Field id="s-vorname" label="Vorname" value={vorname || user?.vorname || (user?.name ?? "").split(" ")[0] || ""} readOnly isMobile={isMobile} />
               <Field id="s-nachname" label="Nachname" value={nachname || user?.nachname || (user?.name ?? "").split(" ").slice(1).join(" ")} readOnly isMobile={isMobile} />
-              <Field id="s-geburtsdatum" label="Geburtsdatum (optional)" placeholder="TT.MM.JJJJ" value={geburtsdatum} onChange={setGeburtsdatum} last isMobile={isMobile} />
+              <Field id="s-geburtsdatum" label="Geburtsdatum (optional)" placeholder="TT.MM.JJJJ" value={geburtsdatum} onChange={setGeburtsdatum} inputMode="text" last isMobile={isMobile} />
               <Feedback msg={msg} isMobile={isMobile} />
               <Btn busy={busy} isMobile={isMobile}>Speichern</Btn>
             </form>
@@ -321,7 +321,7 @@ function SettingsCard({ title, desc, open, onToggle, children, isMobile }) {
   );
 }
 
-function Field({ id, label, type = "text", value, onChange, placeholder, last, isMobile, readOnly }) {
+function Field({ id, label, type = "text", value, onChange, placeholder, inputMode, last, isMobile, readOnly }) {
   return (
     <div style={{ marginBottom: last ? "16px" : "12px" }}>
       <label htmlFor={id} style={{ display: "block", marginBottom: 5, fontSize: isMobile ? 14 : 18, color: "#374151", fontWeight: 600 }}>
@@ -331,6 +331,7 @@ function Field({ id, label, type = "text", value, onChange, placeholder, last, i
         id={id} type={type} value={value}
         onChange={(e) => onChange?.(e.target.value)}
         placeholder={placeholder ?? ""}
+        inputMode={inputMode}
         readOnly={readOnly}
         style={{
           ...(readOnly ? { background: "#f3f4f6", color: "#6b7280", cursor: "not-allowed" } : {}),

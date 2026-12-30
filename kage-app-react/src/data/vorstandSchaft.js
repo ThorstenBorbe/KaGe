@@ -4,7 +4,7 @@ const vorstand = [
     rolle: "1. Gesellschaftspräsident",
     name: "Thorsten Borbe",
     bild: "https://www.tgzell.de/images/abteilungen/kage/elferrat/thorsten_borbe.jpg",
-    email: "thorsten_borbe@web.de",
+    email: "t.borbe@tgzell.de",
     mobil: "+49 (0)178 88 44 357",
     adresse: {
       strasse: "Amselweg",
