@@ -541,6 +541,7 @@ Persönliche Kontoeinstellungen des eingeloggten Nutzers.
 - Firebase-Fehlercodes werden in lesbare deutsche Meldungen übersetzt
 - Mindestlänge für Passwort: 6 Zeichen
 - Registrierung und Telefonnummer schreiben in `Mitglieder`; die nötigen Rechte setzt `supabase_mitglieder_policies.sql` (einmalig im SQL Editor ausführen).
+- Einträge in `Mitglieder`, die vor der Registrierung angelegt wurden, verbinden Präsidium und Admins unter „Freigaben“ mit dem Account. Dabei wird die E-Mail des Accounts in den vorhandenen Eintrag übernommen und der bei der Registrierung entstandene Doppeleintrag darin aufgelöst. Voraussetzung: `supabase_mitglieder_zuordnung.sql`.
 
 ---
 

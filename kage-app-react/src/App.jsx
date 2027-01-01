@@ -21,7 +21,7 @@ import {
 import { theme } from "./styles/theme";
 
 
-const APP_VERSION = "v1.1.0";
+const APP_VERSION = "v1.2.0";
 
 export default function App() {
   const {
