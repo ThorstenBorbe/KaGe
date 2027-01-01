@@ -297,6 +297,11 @@ Zeigt die nächsten 6 anstehenden Termine ab dem heutigen Datum.
 - Zeigt maximal 6 Termine
 - Datum wird mit `Intl.DateTimeFormat` deutsch formatiert (Wochentag, TT.MM.JJJJ)
 - Farbliche Unterscheidung: **Extern** (rot), **Intern** (grau)
+- Externe Termine (`Intern = FALSE`): An- und Abmelden über `TerminAnmeldungDialog`, gespeichert durch die Datenbankfunktion `termin_teilnahme_setzen` (`supabase_termin_teilnahme.sql`)
+- „Externe Person hinzufügen“: Personen außerhalb der Mitgliederdatenbank stehen in der Spalte `Externe` als `Anna Gast (von Max Muster)`. Jedes Mitglied ändert nur die selbst gemeldeten Personen, höchstens 10 pro Termin. Die Mülltonne neben dem Namen entfernt eine einzelne Person; gelöscht wird beim Speichern.
+- Details: `Freie Plätze Veranstaltung` = `Max Anzahl Teilnehmer` − Teilnehmer − Externe. Die Spalte legt `supabase_max_teilnehmer.sql` an; ist sie leer, steht in beiden Zeilen „Unbegrenzt“ und es gibt keine Begrenzung.
+- Ist die Höchstzahl erreicht, sperren Dialog und `termin_teilnahme_setzen` weitere Anmeldungen (Mitglieder und Externe). Abmelden und Änderungen ohne zusätzliche Personen bleiben möglich.
+- Fahrerprüfung (`utils/teilnahme.js`): Fehlende Plätze = Teilnehmer inkl. Externe − teilnehmende Fahrer − Mitfahrplätze. Bei einem Fahrer zählt die eingetragene Zahl ohne ihn selbst. Reichen die Plätze nicht, erscheint ein Hinweis in der Terminliste, in den Details und nach dem Speichern.
 
 ---
 

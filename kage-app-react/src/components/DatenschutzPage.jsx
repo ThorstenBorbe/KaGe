@@ -94,7 +94,15 @@ export function DatenschutzInhalt() {
          <li>Nutzungsdaten: Login-Zeitpunkte, technische Protokolldaten</li>
          <li>Organisationsdaten: Zuordnungen zu Gruppen, Teilnahme- und Einsatzlisten</li>
          <li>Inhaltsdaten: Einträge zu Veranstaltungen (z. B. Fahrer, Auftritte, Treffpunkte)</li>
-        </ul>
+         <li>Daten externer Personen: Name von Personen, die nicht in der Mitgliederdatenbank stehen
+          und von einem Mitglied zu einem Termin angemeldet werden, sowie der Name des anmeldenden
+          Mitglieds</li>
+        </ul><br />
+        <p>Die Namen externer Personen erhalten wir nicht von diesen selbst, sondern von dem Mitglied,
+          das sie anmeldet. Sie dienen nur der Planung von Teilnahme und Fahrgelegenheiten und sind
+          für die angemeldeten Nutzer der App beim jeweiligen Termin sichtbar. Wer externe Personen
+          anmeldet, informiert diese bitte vorher darüber und trägt nur Personen ein, die damit
+          einverstanden sind.</p>
       </Section>
 
       <Section title="4. Rechtsgrundlagen">
@@ -106,6 +114,10 @@ export function DatenschutzInhalt() {
           Betriebs der Anwendung verarbeitet werden, erfolgt die Verarbeitung auf Grundlage 
           von Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse besteht im sicheren 
           und störungsfreien Betrieb der vereinsinternen Webapp.</p><br />
+        <p>Die Verarbeitung der Namen externer Personen erfolgt auf Grundlage von Art. 6 Abs. 1
+          lit. f DSGVO. Unser berechtigtes Interesse besteht in der Planung der Teilnehmerzahl und
+          der Fahrgelegenheiten. Externe Personen können der Verarbeitung jederzeit über den unten
+          genannten Kontakt widersprechen.</p><br />
         <p>Soweit für einzelne Funktionen eine Einwilligung erforderlich ist, erfolgt die 
           Verarbeitung auf Grundlage von Art. 6 Abs. 1 lit. a DSGVO. Eine erteilte 
           Einwilligung kann jederzeit mit Wirkung für die Zukunft widerrufen werden.</p>

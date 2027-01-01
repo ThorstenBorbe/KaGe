@@ -3,7 +3,16 @@ import { supabase } from "../supabase/supabaseConfig";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useAuth } from "../context/useAuth";
 import { getMemberName } from "../utils/memberName";
-import { getEigeneTeilnahme, isExternerTermin } from "../utils/teilnahme";
+import {
+  MAX_TEILNEHMER,
+  getEigeneTeilnahme,
+  getFahrerHinweis,
+  getFahrtenplanung,
+  getFreieVeranstaltungsplaetze,
+  getMaxTeilnehmer,
+  isAusgebucht,
+  isExternerTermin,
+} from "../utils/teilnahme";
 import TerminAnmeldungDialog from "./TerminAnmeldungDialog";
 
 // "Session 2026/2027" → Tabelle "Session_26_27"
@@ -43,6 +52,17 @@ const appointmentItemStyle = (isMobile) => ({
   flexWrap: "wrap",
   gap: "12px",
 });
+
+const hinweisStyle = {
+  marginTop: "8px",
+  padding: "8px 12px",
+  borderRadius: "8px",
+  background: "#fef3c7",
+  color: "#92400e",
+  fontSize: "13px",
+  fontWeight: 600,
+  lineHeight: 1.5,
+};
 
 const primaryButtonStyle = {
   background: "#b91c1c",
@@ -187,8 +207,15 @@ function KalenderPage({ sessionValue = "Session 2026/2027" }) {
                   </div>
                 )}
                 {isExternerTermin(termin) && <TeilnahmeStatus teilnahme={getEigeneTeilnahme(termin, ownName)} />}
+                {isAusgebucht(termin) && (
+                  <div style={{ marginTop: "8px", color: "#b91c1c", fontSize: "13px", fontWeight: 700 }}>
+                    Ausgebucht – keine weiteren Anmeldungen möglich
+                  </div>
+                )}
+                <FahrerHinweis termin={termin} />
               </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              {/* Eigene Zeile: Anmelden/Abmelden links, Details rechts */}
+              <div style={{ display: "flex", flex: "1 0 100%", flexWrap: "wrap", justifyContent: "space-between", gap: "8px" }}>
                 {isExternerTermin(termin) && (
                   <button
                     type="button"
@@ -203,7 +230,7 @@ function KalenderPage({ sessionValue = "Session 2026/2027" }) {
                   type="button"
                   onClick={() => setSelectedTermin(termin)}
                   aria-label={`Details zu ${termin.Veranstaltung || "Termin"} am ${formatDate(termin.Datum)}`}
-                  style={primaryButtonStyle}
+                  style={{ ...primaryButtonStyle, marginLeft: "auto" }}
                 >
                   Details
                 </button>
@@ -218,6 +245,7 @@ function KalenderPage({ sessionValue = "Session 2026/2027" }) {
       )}
       {anmeldungTermin && (
         <TerminAnmeldungDialog
+          key={ownName} // Formular neu aufbauen, falls der Name erst nach dem Öffnen geladen ist
           termin={anmeldungTermin}
           untertitel={[anmeldungTermin.Wochentag, formatDate(anmeldungTermin.Datum), anmeldungTermin.Ort].filter(Boolean).join(", ")}
           tableName={sessionToTable(sessionValue)}
@@ -232,16 +260,50 @@ function KalenderPage({ sessionValue = "Session 2026/2027" }) {
 }
 
 function TeilnahmeStatus({ teilnahme }) {
-  if (!teilnahme.nimmtTeil && !teilnahme.faehrt) return null;
+  const angemeldet = teilnahme.nimmtTeil || teilnahme.faehrt;
+  if (!angemeldet && teilnahme.externe.length === 0) return null;
   return (
     <div style={{ marginTop: "8px", color: "#15803d", fontSize: "13px", fontWeight: 600 }}>
-      ✓ {teilnahme.nimmtTeil ? "Du nimmst teil" : "Du bist als Fahrer eingetragen"}
+      {angemeldet && `✓ ${teilnahme.nimmtTeil ? "Du nimmst teil" : "Du bist als Fahrer eingetragen"}`}
       {teilnahme.nimmtTeil && teilnahme.faehrt && ` und fährst${teilnahme.plaetze ? ` (${teilnahme.plaetze} ${teilnahme.plaetze === "1" ? "Platz" : "Plätze"}${teilnahme.buergerbus ? ", Bürgerbus" : ""})` : ""}`}
+      {teilnahme.externe.length > 0 && <div>✓ Von dir gemeldet: {teilnahme.externe.join(", ")}</div>}
     </div>
   );
 }
 
-// Zeigt alle Spalten der Tabellenzeile; neue Spalten in Supabase erscheinen automatisch
+function FahrerHinweis({ termin }) {
+  const hinweis = getFahrerHinweis(termin);
+  return hinweis ? <div style={hinweisStyle}>⚠️ {hinweis}</div> : null;
+}
+
+// Zusätzliche Zeilen der Detailansicht, aus Teilnehmern, Externen und Fahrern berechnet
+function getBerechneteZeilen(termin) {
+  const { gesamt, externe, fahrer, plaetze, mitfahrer, fehlend, frei } = getFahrtenplanung(termin);
+  if (!isExternerTermin(termin)) return gesamt > 0 ? [["Anzahl Teilnehmer", gesamt]] : [];
+  return [
+    ["Anzahl Teilnehmer", externe > 0 ? `${gesamt} (davon ${externe} extern)` : gesamt],
+    ["Mitfahrplätze", `${plaetze} bei ${fahrer} ${fahrer === 1 ? "Fahrer" : "Fahrern"} (ohne Fahrer)`],
+    ["Zu befördern", `${mitfahrer} (ohne Fahrer)`],
+    ["Noch ohne Platz", fehlend],
+    ["Freie Plätze", frei],
+  ];
+}
+
+// Höchstzahl und freie Plätze der Veranstaltung
+function getVeranstaltungsZeilen(termin) {
+  if (!(MAX_TEILNEHMER in termin)) return []; // Spalte in Supabase noch nicht angelegt
+  const frei = getFreieVeranstaltungsplaetze(termin);
+  if (frei === null) return [[MAX_TEILNEHMER, "Unbegrenzt"], ["Freie Plätze Veranstaltung", "Unbegrenzt"]];
+  return [
+    [MAX_TEILNEHMER, getMaxTeilnehmer(termin)],
+    ["Freie Plätze Veranstaltung", frei < 0 ? `0 (${-frei} zu viel angemeldet)` : frei],
+  ];
+}
+
+// Diese Spalten erscheinen nicht in der Detailansicht
+const AUSGEBLENDETE_SPALTEN = ["id", "intern", "aufgaben"];
+
+// Zeigt die übrigen Spalten der Tabellenzeile; neue Spalten in Supabase erscheinen automatisch
 function TerminDetails({ termin, isMobile, onClose }) {
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -251,7 +313,15 @@ function TerminDetails({ termin, isMobile, onClose }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const fields = Object.entries(termin).filter(([column]) => column.toLowerCase() !== "id");
+  // Reihenfolge: Treffpunkt, Plätze der Veranstaltung, … berechnete Zeilen, Teilnehmer, Externe Personen
+  const veranstaltungsZeilen = getVeranstaltungsZeilen(termin);
+  const fields = Object.entries(termin)
+    .filter(([column]) => column !== "Externe" && column !== MAX_TEILNEHMER && !AUSGEBLENDETE_SPALTEN.includes(column.trim().toLowerCase()))
+    .flatMap(([column, value]) => (column === "Teilnehmer"
+      ? [...getBerechneteZeilen(termin), [column, value], ["Externe Personen", termin.Externe]]
+      : [[column, value]]));
+  const treffpunktIndex = fields.findIndex(([column]) => column.trim().toLowerCase() === "treffpunkt");
+  fields.splice(treffpunktIndex === -1 ? fields.length : treffpunktIndex + 1, 0, ...veranstaltungsZeilen);
 
   return (
     <div style={overlayStyle} onClick={onClose}>
@@ -265,6 +335,7 @@ function TerminDetails({ termin, isMobile, onClose }) {
         <h2 id="termin-details-title" style={{ margin: "0 0 16px", color: "#b91c1c", fontSize: isMobile ? "18px" : "22px" }}>
           {termin.Veranstaltung || "Termindetails"}
         </h2>
+        <FahrerHinweis termin={termin} />
         <dl style={{ margin: "0 0 20px" }}>
           {fields.map(([column, value]) => (
             <div key={column} style={detailsRowStyle(isMobile)}>
